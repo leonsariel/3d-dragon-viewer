@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dragon STL Viewer</title>
+    <style>
+        body { 
+            margin: 0; 
+            overflow: hidden; /* 隐藏滚动条 */
+            background-color: #1a1a1a; /* 设置一个深色背景让模型更突出 */
+        }
+        canvas { 
+            display: block; 
+        }
+    </style>
+</head>
+<body>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+
+        // 1. 初始化场景、相机和渲染器
+        const scene = new THREE.Scene();
+        
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 0, 100); // 相机初始位置，后续会根据模型大小自动调整
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true }); // 开启抗锯齿
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // 2. 添加灯光 (为了让材质的质感和高光显示出来)
+        const ambientLight = new THREE.AmbientLight(0x404040, 1.5); // 基础环境光
+        scene.add(ambientLight);
+
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 2.0); // 平行光，产生阴影和高光
+        directionalLight.position.set(1, 1, 1).normalize();
+        scene.add(directionalLight);
+
+        // 3. 加载 STL 模型
+        let dragonMesh;
+        const loader = new STLLoader();
+        
+        loader.load(
+            'dragon.stl', // 你的模型文件路径
+            function (geometry) {
+                // 将模型几何体的原点居中
+                geometry.center();
+
+                // 简单蒙皮：使用 Phong 材质，它可以很好地表现模型表面的光泽和高光 (Specular highlights)
+                const material = new THREE.MeshPhongMaterial({ 
+                    color: 0x0099ff,     // 模型的主颜色 (这里选了蓝色，你可以自行更改)
+                    specular: 0x111111,  // 高光颜色
+                    shininess: 100       // 光泽度
+                });
+
+                dragonMesh = new THREE.Mesh(geometry, material);
+
+                // 自动缩放模型以适应屏幕视野 (因为 STL 模型的尺寸可能非常大或非常小)
+                geometry.computeBoundingBox();
+                const boundingBox = geometry.boundingBox;
+                const maxDim = Math.max(
+                    boundingBox.max.x - boundingBox.min.x,
+                    boundingBox.max.y - boundingBox.min.y,
+                    boundingBox.max.z - boundingBox.min.z
+                );
+                const scale = 50 / maxDim; // 将最大边长缩放到 50 个单位
+                dragonMesh.scale.set(scale, scale, scale);
+
+                scene.add(dragonMesh);
+            },
+            (xhr) => {
+                console.log((xhr.loaded / xhr.total) * 100 + '% 已加载');
+            },
+            (error) => {
+                console.error('模型加载失败:', error);
+            }
+        );
+
+        // 4. 动画循环 (渲染及旋转逻辑)
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // 如果模型已经加载完毕，则让它绕 Y 轴旋转
+            if (dragonMesh) {
+                dragonMesh.rotation.y += 0.01; // 调整数值可以改变旋转速度
+            }
+
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // 5. 监听窗口大小变化，保持比例
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
